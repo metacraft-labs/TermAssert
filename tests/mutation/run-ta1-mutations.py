@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TA-1 verification gate: pointer press, motion, release and drag.
+"""TA-1 verification gate: pointer press, motion, release, drag and the wheel.
 
 Each arm is a defect in the SGR encoding or in the tracking rule; the kill
 command compiles and runs the pointer suites against a real pty
@@ -41,6 +41,8 @@ ARMS = [
     Arm("M5", S, "  if ord(have) < ord(needed):", "  if false:", "the tracking check removed"),
     Arm("M6", S, "    if (r, c) == last and steps == 0: continue",
         "    if k mod 2 == 0 and k != n: continue", "an intermediate cell skipped"),
+    Arm("M7", S, "  s.sendMousePress(row, col, btn)", "  s.sendMouseClick(row, col, btn)",
+        "a wheel notch sent as a click, a press and a release"),
 ]
 
 if __name__ == "__main__":

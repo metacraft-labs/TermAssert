@@ -1,29 +1,33 @@
-# ta1 mutation results — 2026-11-15 06:06:02 +0200
+# ta1 mutation results — 2026-12-01 01:44:15 +0200
 # kill command: bash -euo pipefail -c for t in test_harness_mouse_drag test_harness_mouse_events; do nim c -r --hints:off --passC:-w --path:src --path:tests --path:../nim-pty/src --path:../nim-libvterm/src --path:../TermAssertClient/src --mm:orc -d:release --threads:on --nimcache:${BUILD_DIR}/nc-$t -o:${BUILD_DIR}/$t tests/$t.nim; done
 
-KILLED   M1       25.4s  motion reported without the +32 motion bit
+KILLED   M1       20.1s  motion reported without the +32 motion bit
            |   [FAILED] any-motion tracking: a motion with no button held
            |   [OK] a click is unchanged: press and release at one cell
            | Error: execution of an external program failed: '$BUILD_DIR/test_harness_mouse_drag'
-KILLED   M2       27.8s  the release terminated with M
+KILLED   M2       15.7s  the release terminated with M
            |     want was ^[[<0;6;4M^[[<0;6;4m
            |   [FAILED] a click is unchanged: press and release at one cell
            | Error: execution of an external program failed: '$BUILD_DIR/test_harness_mouse_drag'
-KILLED   M3       37.1s  column and row swapped
+KILLED   M3       17.7s  column and row swapped
            |     want was ^[[<0;6;4M^[[<0;6;4m
            |   [FAILED] a click is unchanged: press and release at one cell
            | Error: execution of an external program failed: '$BUILD_DIR/test_harness_mouse_drag'
-KILLED   M4       37.9s  the Shift bit dropped
+KILLED   M4        8.9s  the Shift bit dropped
            |   [OK] any-motion tracking: a motion with no button held
            |   [OK] a click is unchanged: press and release at one cell
            | Error: execution of an external program failed: '$BUILD_DIR/test_harness_mouse_drag'
-KILLED   M5       27.6s  the tracking check removed
+KILLED   M5        9.5s  the tracking check removed
            |   [OK] any-motion tracking: a motion with no button held
            |   [OK] a click is unchanged: press and release at one cell
            | Error: execution of an external program failed: '$BUILD_DIR/test_harness_mouse_drag'
-KILLED   M6       26.3s  an intermediate cell skipped
+KILLED   M6       13.1s  an intermediate cell skipped
            |   [OK] any-motion tracking: a motion with no button held
            |   [OK] a click is unchanged: press and release at one cell
            | Error: execution of an external program failed: '$BUILD_DIR/test_harness_mouse_drag'
+KILLED   M7       49.1s  a wheel notch sent as a click, a press and a release
+           |   [FAILED] the wheel's four directions are SGR buttons 64 to 67
+           | ../TermAssert-wheel/tests/test_harness_mouse_events.nim(4, 30) Warning: imported and not used: 'options' [UnusedImport]
+           | Error: execution of an external program failed: '$BUILD_DIR/test_harness_mouse_events'
 
-6/6 killed, 0 survived or timed out
+7/7 killed, 0 survived or timed out

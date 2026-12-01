@@ -60,6 +60,19 @@
 ## own, so they get no edge. ``tests/test_helpers.nim`` is a shared module
 ## and ``bench/`` is ``just bench``; neither gets an edge.
 ##
+## **Run-time compiles.** Each harness test compiles the child apps it
+## drives (``compileChildApp`` in ``tests/test_helpers.nim``) with a fresh
+## ``nim c`` started through ``execCmdEx``. That compile is a real input of
+## the run: every EXECUTE edge declares the repository's ``src/``,
+## ``tests/``, ``config.nims`` and ``term_assert.nimble`` as inputs and
+## names ``nim``, the platform C backend and (off Windows) ``sh`` as tools,
+## so the run finds them on its ``PATH`` and is re-run when any of them
+## changes. The programs the harness spawns as children (``echo``, ``env``,
+## and the ``cat`` / ``stty`` / ``sleep`` / ... of its ``sh -c`` scripts)
+## are named the same way. The sibling ``TermAssertClient`` source the child apps import
+## reaches the run through the ``uses:`` entry and the run's monitored
+## reads.
+##
 ## ``tests/test_nimcache_is_worktree_local.nim`` probes the repo-root
 ## ``config.nims`` with ``nim dump`` at run time, so its EXECUTE edge names
 ## ``nim`` and the files it reads.
@@ -140,7 +153,28 @@ package term_assert:
     # C sources pulled in by ``import nim_libvterm``) and the linker that
     # consumes ``-lutil`` on Linux.
     "nim >=2.0"
-    "gcc >=12"
+    when defined(macosx):
+      "clang"
+    else:
+      "gcc >=12"
+    # The harness tests compile their child apps at run time through
+    # ``execCmdEx``, which runs ``/bin/sh -c`` off Windows, and the children
+    # they drive are real programs looked up on ``PATH``: ``echo`` and
+    # ``env`` directly, and ``cat``, ``dd``, ``od``, ``sleep``, ``stty``,
+    # ``tr`` and ``true`` from the ``sh -c`` scripts. A run's ``PATH`` holds
+    # only the tools it names, so each is declared here and named on every
+    # run (``childTools`` below).
+    when not defined(windows):
+      "sh"
+      "echo"
+      "env"
+      "cat"
+      "dd"
+      "od"
+      "sleep"
+      "stty"
+      "tr"
+      "true"
     # SC-11 Nim library-source producers, named by their WORKSPACE-PROJECT
     # (directory) names — the selector reprobuild matches against the develop
     # override / committed ``LockedDep`` — NOT the library idents. Each sibling
@@ -192,6 +226,19 @@ package term_assert:
       when defined(linux): @["-lutil"]
       else: @[]
 
+    # The repository's own sources a compile or a run reads.
+    const ownSourceInputs =
+      @["src", "tests", "config.nims", "term_assert.nimble"]
+    # The tools a harness run invokes: ``nim`` and its C backend for the
+    # child-app compile, and off Windows the ``sh`` that ``execCmdEx`` starts
+    # plus the programs the children are (see ``uses:``).
+    const childTools =
+      @["echo", "env", "cat", "dd", "od", "sleep", "stty", "tr", "true"]
+    const runtimeTools =
+      when defined(windows): @["nim", "gcc"]
+      elif defined(macosx): @["nim", "clang", "sh"] & childTools
+      else: @["nim", "gcc", "sh"] & childTools
+
     # Capacity-1 pool for the EXECUTE edges (see "Scheduling" above).
     let harnessPool = buildPool("term_assert.serial", 1'u32)
     discard harnessPool
@@ -208,7 +255,7 @@ package term_assert:
         extraPassC = @["-w"],
         extraPassL = linuxPassL,
         # ``config.nims`` carries the style gate and the nimcache placement.
-        extraInputs = @["src", "config.nims"],
+        extraInputs = ownSourceInputs,
         actionId = "term_assert.test_build." & stem)
       buildActions.add(edge.action)
       let isProbe = stem == nimcacheProbeStem
@@ -219,8 +266,12 @@ package term_assert:
         pool = "term_assert.serial",
         registerImplicitName = false,
         requiredBinaries = (if isProbe: @["nim"] else: @[]),
-        extraInputs = (if isProbe:
-          @["config.nims", "term_assert.nimble", "src", source] else: @[]))
+        # A run compiles child apps from ``tests/`` against ``src/`` (see
+        # "Run-time compiles" above), so those trees are inputs of the run.
+        extraInputs = ownSourceInputs)
+      # The run-time child compile's tools: ``nim``, the C backend it
+      # drives and, off Windows, the ``sh`` that ``execCmdEx`` starts.
+      appendRegisteredActionToolIdentityRefs(executeEdge.id, runtimeTools)
       executeActions.add(executeEdge)
 
     when defined(windows):

@@ -4,9 +4,7 @@
 ## endpoint name so parallel tests can run without colliding:
 ##   * POSIX: a Unix domain socket under `$TMPDIR`.
 ##   * Windows: a byte-mode named pipe `\\.\pipe\TermAssert-<pid>-<n>`, the
-##     server half of the contract in
-##     TermAssert-pm/spec/Testing/TermAssert-Windows-IPC.md. Its client is
-##     TermAssertClient's `connectHarness`.
+##     server half; its client is TermAssertClient's `connectHarness`.
 ## The wire protocol is line-delimited JSON on both transports; the harness
 ## side of every client message is processed synchronously by a loop driven
 ## from the main `pumpEvents` cycle.

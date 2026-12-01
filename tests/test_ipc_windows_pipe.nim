@@ -1,10 +1,10 @@
 ## test_ipc_windows_pipe - the Windows named-pipe endpoint of term_assert/ipc.nim.
 ##
-## Runs only on Windows (the body is compiled only there; the Justfile lists
-## this file for Windows alone). The peer is a real Win32 client opened with
-## CreateFileW, the same call TermAssertClient's `connectHarness` makes. No
-## mock or fake of the server is used: the bytes cross a real named pipe.
-## The contract under test is TermAssert-pm/spec/Testing/TermAssert-Windows-IPC.md.
+## Runs only on Windows (the body is compiled only there; the Justfile and
+## repro.nim list this file for Windows alone). The peer is a real Win32
+## client opened with CreateFileW, the same call TermAssertClient's
+## `connectHarness` makes. No mock or fake of the server is used: the bytes
+## cross a real named pipe.
 
 import std/[unittest, os, strutils, json]
 

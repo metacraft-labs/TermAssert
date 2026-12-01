@@ -9,10 +9,9 @@ name: CI
 #
 # Siblings are cloned by `setup-dev-env`, which delegates to `clone-siblings`
 # and resolves each name in `.github/sibling-repos` against the per-commit
-# workspace lock in the manifest repo. That is the single approved sibling
-# revision source (codetracer-specs/Testing/Cross-Repo-CI-Integration.md); a
-# second hand-pinned `actions/checkout` would be another place for revisions to
-# drift away from what the workspace actually builds.
+# workspace lock in the manifest repo. That is the single sibling revision
+# source; a second hand-pinned `actions/checkout` would be another place for
+# revisions to drift away from what the workspace actually builds.
 
 on:
   push:
@@ -30,6 +29,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# The default matrix point (`just test`, which is `repro test`) runs in
+# ci-reprobuild.yml; a job here running `just test` would repeat that lane.
+# The charter matrix below runs the other points directly.
 jobs:
   lint:
     name: Lint
@@ -61,50 +63,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: lint-logs
-          path: test-logs/
-          retention-days: 30
-
-  test:
-    name: Test (${{ matrix.name }}, orc/release/threads:on)
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        # `eph-linux-x64` was retired by infra RC5 (#1537): the alias bridge was
-        # dropped from every GARM pool, so a job naming it queues forever. The
-        # Linux leg uses the fleet's current `[self-hosted, linux, x64]` class.
-        include:
-          - name: linux-x64
-            runner: [self-hosted, linux, x64]
-          - name: eph-macos-arm64
-            runner: eph-macos-arm64
-    steps:
-      # The manifest repo holding the workspace locks (metacraft-manifests) is
-      # private, so `secrets.GITHUB_TOKEN` cannot read it. Mint an installation
-      # token from the org's CI Token Provider app instead. The app id is an ORG
-      # VARIABLE and only the private key is a secret -- `secrets.
-      # CI_TOKEN_PROVIDER_APP_ID` does not exist and expands to the empty string.
-      - name: Generate CI token
-        id: app-token
-        uses: actions/create-github-app-token@v1
-        with:
-          app-id: ${{ vars.CI_TOKEN_PROVIDER_APP_ID }}
-          private-key: ${{ secrets.CI_TOKEN_PROVIDER_PRIVATE_KEY }}
-          owner: metacraft-labs
-
-      - uses: actions/checkout@v4
-      - name: Setup dev env (clones .github/sibling-repos at lock revisions)
-        uses: metacraft-labs/metacraft-github-actions/setup-dev-env@dev
-        with:
-          env-flavor: nix
-          gh-token: ${{ steps.app-token.outputs.token }}
-          substituters: ${{ vars.SUBSTITUTERS }}
-          trusted-public-keys: ${{ vars.TRUSTED_PUBLIC_KEYS }}
-      - run: dev-exec just test
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-logs-${{ matrix.name }}
           path: test-logs/
           retention-days: 30
 

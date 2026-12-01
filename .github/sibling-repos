@@ -28,6 +28,6 @@
 #
 # Cross-repo siblings cloned by setup-dev-env at the explicit SHAs
 # pinned below: the revisions repro.lock pins.
-TermAssertClient=29684979d06a8c81c77452a2520391acd076920c  # TermAssertClient@agents (the revision repro.lock pins)
-nim-libvterm=9de435742853c3e296c657e92e7f4eff337577f9  # nim-libvterm@agents (the revision repro.lock pins; contributes no nim of its own)
-nim-pty=bcb5bbcc3764ffbb68e0f6b9d42d0cfba5628d86  # nim-pty@agents (the revision repro.lock pins)
+TermAssertClient=5aa529c5108d057bc2ea8c589a09120ef66b0a8c  # TermAssertClient@agents (the revision repro.lock pins)
+nim-libvterm=7318a7d9523f7711d4a98ed1a021fa90aa160098  # nim-libvterm@agents (the revision repro.lock pins; contributes no nim of its own)
+nim-pty=5cb8e7a7c30da6d441e379b5049cd63402a99afe  # nim-pty@agents (the revision repro.lock pins)

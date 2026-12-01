@@ -175,7 +175,7 @@ package term_assert:
       "stty"
       "tr"
       "true"
-    # SC-11 Nim library-source producers, named by their WORKSPACE-PROJECT
+    # Nim library-source producers, named by their WORKSPACE-PROJECT
     # (directory) names — the selector reprobuild matches against the develop
     # override / committed ``LockedDep`` — NOT the library idents. Each sibling
     # exports a ``library`` whose ``src/`` reprobuild threads onto this
@@ -202,7 +202,7 @@ package term_assert:
   library term_assert
 
   build:
-    # Two-edge test template (Package-Model.md §"The test template"): one
+    # Reprobuild's two-edge test template: one
     # compile BUILD edge + one EXECUTE edge per harness test file. BUILD
     # halves collect into ``test-builds`` (compile verification); EXECUTE
     # halves collect into ``test`` so ``repro test`` / ``repro build test``
@@ -212,7 +212,7 @@ package term_assert:
     # ``paths = @["src", "tests"]`` supplies ``--path:src`` (for ``import
     # term_assert``) and ``--path:tests`` (for ``import test_helpers``); the
     # sibling ``nim-pty`` / ``nim-libvterm`` ``src/`` trees are threaded by
-    # the SC-11 ``uses:`` channels, NOT hardcoded. Flags reproduce the repo's
+    # the ``uses:`` channels, NOT hardcoded. Flags reproduce the repo's
     # default matrix point (``_matrix orc release on``): ``mm = "orc"``,
     # ``defines = @["release"]``, ``threadsOn`` (default). ``extraPassC =
     # @["-w"]`` silences the vendored libvterm C warnings; ``extraPassL`` adds
@@ -257,6 +257,12 @@ package term_assert:
         # ``config.nims`` carries the style gate and the nimcache placement.
         extraInputs = ownSourceInputs,
         actionId = "term_assert.test_build." & stem)
+      # ``nim c`` drives the C backend by bare name, and an edge's PATH holds
+      # only the tools it names, so the compile names its backend.
+      when defined(macosx):
+        appendRegisteredActionToolIdentityRefs(edge.action.id, ["clang"])
+      else:
+        appendRegisteredActionToolIdentityRefs(edge.action.id, ["gcc"])
       buildActions.add(edge.action)
       let isProbe = stem == nimcacheProbeStem
       # ``registerImplicitName = false``: the BUILD edge owns the binary

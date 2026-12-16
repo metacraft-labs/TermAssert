@@ -83,10 +83,20 @@
 ## gets the CPU its timing needs. This changes only scheduling; the BUILD
 ## edges stay parallel.
 ##
-## **Tool provisioning.** ``defaultToolProvisioning "path"``: the nix dev
-## shell puts ``nim`` and ``gcc`` on ``PATH``.
+## **Tool provisioning.** On Linux and macOS the ``devEnv:`` block captures
+## the flake dev shell (``useFlakeDevShell()``), so ``repro exec`` / ``repro
+## build`` / ``repro test`` run with the declared tools (``nim``, the C
+## compiler, ``sh`` and the coreutils the children are) on ``PATH`` even when
+## the caller did not enter ``nix develop`` first, and ``path`` provisioning
+## is the right default there. Windows has no Nix dev shell, so it obtains
+## every declared tool (``nim`` and ``gcc``) from its pinned ``tarball``
+## realization instead of accepting whatever the runner's ``PATH`` happens to
+## hold.
 
 import repro_project_dsl
+# ``useFlakeDevShell`` (the POSIX ``devEnv:`` below) lives in the stdlib's
+# foreign-environment module.
+import repro_dsl_stdlib/foreign_env
 
 # ``ct_test_nim_unittest`` supplies ``buildNimUnittest.build(...)`` (the BUILD
 # edges) and ``edge.testBinary.run(...)`` (the EXECUTE edges, which run the
@@ -143,7 +153,14 @@ const windowsTestStems: seq[string] = @[
 const nimcacheProbeStem = "test_nimcache_is_worktree_local"
 
 package term_assert:
-  defaultToolProvisioning "path"
+  # POSIX takes its toolchain from the flake dev shell; Windows has no Nix.
+  devEnv:
+    when not defined(windows):
+      useFlakeDevShell()
+
+  # Windows: pinned tarball realizations (no Nix there). POSIX: the tools
+  # the captured Nix dev shell puts on PATH.
+  defaultToolProvisioning(when defined(windows): "tarball" else: "path")
 
   uses:
     # Toolchain floor — the PATH-resolvable binaries the build needs. ``nim``

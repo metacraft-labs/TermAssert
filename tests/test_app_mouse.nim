@@ -1,6 +1,6 @@
 ## test_app_mouse - reads SGR mouse sequences from stdin and prints
-## "click@col,row button=B" for every press it sees (B: the SGR button code). Used by
-## `test_harness_mouse_events`.
+## "click@col,row button=B" for every press it sees and "release@col,row button=B"
+## for every release (B: the SGR button code). Used by `test_harness_mouse_events`.
 
 import std/[strutils, posix, termios]
 
@@ -32,16 +32,17 @@ when isMainModule:
       if mEnd >= 0 and (mEnd2 < 0 or mEnd < mEnd2): endIdx = mEnd
       else: endIdx = mEnd2
       if endIdx < 0: break  # incomplete; wait for more
-      # Only respond to press events ("M"); ignore release ("m").
+      # A press ("M") and a release ("m") are reported apart, so a test can
+      # tell a wheel notch (a press only) from a click (a press and a release).
       let payload = buf[i + 3 ..< endIdx]
       let isPress = buf[endIdx] == 'M'
       buf = buf[endIdx + 1 .. ^1]
-      if not isPress: continue
       let parts = payload.split(';')
       if parts.len == 3:
         let col = parts[1]
         let row = parts[2]
-        let line = "click@" & col & "," & row & " button=" & parts[0] & "\r\n"
+        let line = (if isPress: "click@" else: "release@") & col & "," & row &
+          " button=" & parts[0] & "\r\n"
         discard write(1.cint, unsafeAddr line[0], line.len)
     if buf.contains("\x04"):
       break

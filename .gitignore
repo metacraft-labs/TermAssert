@@ -22,3 +22,10 @@ nimcache/
 .nimcache/
 
 __pycache__/
+
+# Outputs the repro graph declares (repro.nim): the test binaries and the
+# nimcache each compile owns, and the engine state `just build` / `just test`
+# (repro) write here.
+/build/test-bin/
+/build/nimcache/
+/.repro/build/

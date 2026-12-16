@@ -902,12 +902,15 @@ proc sendMouseClick*(s: var TuiTestSession; row, col: int;
   s.sendMouseRelease(row, col, button, modifiers)
 
 proc sendMouseScroll*(s: var TuiTestSession; row, col: int; direction: ScrollDir) =
+  ## One wheel notch at a 0-based (row, col): an SGR 1006 press of the wheel
+  ## button and no release, as a terminal reports a notch. An application that
+  ## counts wheel reports would take a release for a second notch.
   let btn = case direction
     of sdUp: mbWheelUp
     of sdDown: mbWheelDown
     of sdLeft: mbWheelLeft
     of sdRight: mbWheelRight
-  s.sendMouseClick(row, col, btn)
+  s.sendMousePress(row, col, btn)
 
 type
   FocusReportingError* = object of CatchableError

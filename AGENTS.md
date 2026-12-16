@@ -68,8 +68,8 @@ published to the Nimble registry.
 ## Commands
 
 ```sh
-just build           # compile every test as a smoke check
-just test            # run the default matrix point (orc + release + threads:on)
+just build           # repro build: compile every test (the repro.nim graph)
+just test            # repro test: run the tests at the default matrix point (orc + release + threads:on)
 just lint            # nim check + nixfmt --check
 just format          # nimpretty + nixfmt
 just bench           # spawn-1000-keys benchmark (target < 200 ms)

@@ -21,3 +21,12 @@ nimcache/
 # keeps its intermediate files here, never in the shared ~/.cache/nim.
 .nimcache/
 
+__pycache__/
+
+# Outputs the repro graph declares (repro.nim): the test binaries and the
+# nimcache each compile owns, and the engine state `just build` / `just test`
+# (repro) write here: build state, the dependency symlinks under deps/ and the
+# captured dev environment under dev-env/ — all of .repro/.
+/build/test-bin/
+/build/nimcache/
+/.repro/

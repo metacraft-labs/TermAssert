@@ -16,6 +16,8 @@
 ##
 ## All replies carry `{"ok": bool}`. `ping` adds `{"pong": true}`.
 ## Every non-empty request line gets exactly one reply, in request order.
+## A reply write that finds the client socket full waits with `poll` for a
+## bounded time, then drops that client so the harness can keep serving.
 ## A line that cannot be understood is answered with `ok: false` and a short
 ## `error` naming the problem (`invalid JSON`, `not an object`, `no command`,
 ## `unknown command`); the connection stays usable. An empty line is ignored.
@@ -31,7 +33,7 @@ import std/[json, os, options, tables]
 when defined(windows):
   import std/[winlean, widestrs]
 else:
-  import std/posix
+  import std/[posix, monotimes, times]
 
 type
   IpcCmdKind* = enum
@@ -205,6 +207,43 @@ else:
       discard posix.close(fd)
       fd = -1
 
+  const replyWriteTimeoutMs = 3_000
+    ## Total time `sendReply` waits for a client that is not reading.
+    ## After this the client is closed and the harness keeps serving.
+
+  proc suppressSigpipe(fd: cint) =
+    ## Stop SIGPIPE on this socket only. The host process keeps whatever
+    ## SIGPIPE disposition it already had.
+    when declared(SO_NOSIGPIPE):
+      var one: cint = 1
+      discard setsockopt(SocketHandle(fd), SOL_SOCKET, SO_NOSIGPIPE,
+                         addr one, SockLen(sizeof(one)))
+    else:
+      discard fd
+
+  proc writeClient(fd: cint; buf: pointer; n: int): int =
+    when declared(MSG_NOSIGNAL) and MSG_NOSIGNAL != 0:
+      posix.send(SocketHandle(fd), buf, n, MSG_NOSIGNAL)
+    else:
+      posix.write(fd, buf, n)
+
+  proc waitWritable(fd: cint; deadline: MonoTime): bool =
+    ## Wait until `fd` can take more bytes, or `deadline` passes.
+    ## EINTR recomputes the remaining time from the same deadline.
+    while true:
+      let ms = (deadline - getMonoTime()).inMilliseconds
+      if ms <= 0: return false
+      var pfd: TPollfd
+      pfd.fd = fd
+      pfd.events = POLLOUT
+      let slice = cint(min(ms, int64(high(cint))))
+      let r = poll(addr pfd, 1.Tnfds, slice)
+      if r < 0:
+        if cint(osLastError()) == EINTR: continue
+        return false
+      if r == 0: return false
+      return true
+
   template ipcDestroyBody(s: untyped) =
     if s.clientFd > 2:
       discard posix.close(s.clientFd)
@@ -339,6 +378,11 @@ proc acceptClientNb*(s: var IpcServer): bool =
     let flags = fcntl(fd, F_GETFL)
     if flags != -1:
       discard fcntl(fd, F_SETFL, flags or O_NONBLOCK)
+    # Per-socket: a write after the client closes must not raise SIGPIPE
+    # in the host process. Linux uses MSG_NOSIGNAL on the send itself;
+    # macOS and the BSDs have SO_NOSIGPIPE. Neither changes the process
+    # signal disposition.
+    suppressSigpipe(fd)
     s.clientFd = fd
     s.rxBuf.setLen(0)
     return true
@@ -473,16 +517,19 @@ proc sendReply*(s: var IpcServer; ok: bool; extra: JsonNode = nil) =
       off += int(written)
   else:
     if s.clientFd < 0: return
+    let deadline = getMonoTime() + initDuration(milliseconds = replyWriteTimeoutMs)
     var off = 0
     while off < line.len:
-      let n = posix.write(s.clientFd,
+      let n = writeClient(s.clientFd,
                           unsafeAddr line[off], line.len - off)
       if n < 0:
         let e = osLastError()
         if cint(e) == EINTR: continue
         if cint(e) == EAGAIN:
-          # The kernel buffer is full; busy-spin briefly. The replies are
-          # tiny (<200B), so this is essentially a no-op in practice.
+          # Kernel buffer is full: wait for room, but only until `deadline`.
+          if not waitWritable(s.clientFd, deadline):
+            closeFdQuiet(s.clientFd)
+            return
           continue
         closeFdQuiet(s.clientFd)
         return

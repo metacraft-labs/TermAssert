@@ -122,6 +122,7 @@ const posixTestStems: seq[string] = @[
   "test_harness_screenshot_ipc",
   "test_harness_exit_ipc",
   "test_harness_ipc_error_reply",
+  "test_harness_ipc_reply_write",
   "test_harness_mouse_events",
   "test_harness_mouse_drag",
   "test_harness_focus_reports",
@@ -147,6 +148,7 @@ const posixTestStems: seq[string] = @[
 # module and so runs there too.
 const windowsTestStems: seq[string] = @[
   "test_ipc_windows_pipe",
+  "test_harness_ipc_reply_write",
   "test_nimcache_is_worktree_local",
 ]
 

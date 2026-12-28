@@ -331,6 +331,9 @@ proc handleIpcCommands(s: var TuiTestSession) =
   if not s.ipc.readPendingNb(cmds):
     # client disconnected
     discard
+  if cmds.len == 0: return
+  when not defined(windows):
+    let replyDeadline = replyWriteDeadline()
   for cmd in cmds:
     case cmd.kind
     of icScreenshot:
@@ -340,15 +343,27 @@ proc handleIpcCommands(s: var TuiTestSession) =
         cellmap: snapshot.renderCellmap(s.screen),
         rows: s.rows, cols: s.cols)
       s.snapshotsTable[cmd.label] = snap
-      s.ipc.sendReply(true)
+      when defined(windows):
+        s.ipc.sendReply(true)
+      else:
+        s.ipc.sendReply(true, nil, replyDeadline)
     of icExit:
-      s.ipc.sendReply(true)
+      when defined(windows):
+        s.ipc.sendReply(true)
+      else:
+        s.ipc.sendReply(true, nil, replyDeadline)
       # We don't kill the child - it'll exit on its own; we just
       # acknowledge the request.
     of icPing:
-      s.ipc.sendReply(true, %*{"pong": true})
+      when defined(windows):
+        s.ipc.sendReply(true, %*{"pong": true})
+      else:
+        s.ipc.sendReply(true, %*{"pong": true}, replyDeadline)
     of icError:
-      s.ipc.sendReply(false, %*{"error": cmd.error})
+      when defined(windows):
+        s.ipc.sendReply(false, %*{"error": cmd.error})
+      else:
+        s.ipc.sendReply(false, %*{"error": cmd.error}, replyDeadline)
 
 proc pump(s: var TuiTestSession; budgetMs: int): int =
   ## Read available bytes from the pty (up to `budgetMs` of waiting),

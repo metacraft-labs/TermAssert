@@ -121,6 +121,7 @@ const posixTestStems: seq[string] = @[
   "test_styled_snapshot",
   "test_harness_screenshot_ipc",
   "test_harness_exit_ipc",
+  "test_harness_ipc_error_reply",
   "test_harness_mouse_events",
   "test_harness_mouse_drag",
   "test_harness_focus_reports",

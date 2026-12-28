@@ -15,6 +15,10 @@
 ##   * `ping`       - heartbeat; reply with `pong`
 ##
 ## All replies carry `{"ok": bool}`. `ping` adds `{"pong": true}`.
+## Every non-empty request line gets exactly one reply, in request order.
+## A line that cannot be understood is answered with `ok: false` and a short
+## `error` naming the problem (`invalid JSON`, `not an object`, `no command`,
+## `unknown command`); the connection stays usable. An empty line is ignored.
 ##
 ## Public-API rules
 ## ----------------
@@ -31,13 +35,16 @@ else:
 
 type
   IpcCmdKind* = enum
-    icScreenshot, icExit, icPing
+    icScreenshot, icExit, icPing, icError
 
   IpcCmd* = object
     case kind*: IpcCmdKind
     of icScreenshot: label*: string
     of icExit: code*: int
     of icPing: discard
+    of icError: error*: string
+      ## Short reason the request line could not be understood. Never the
+      ## request text itself.
 
 when defined(windows):
   const
@@ -336,31 +343,54 @@ proc acceptClientNb*(s: var IpcServer): bool =
     s.rxBuf.setLen(0)
     return true
 
+const
+  errInvalidJson = "invalid JSON"
+  errNotObject = "not an object"
+  errNoCommand = "no command"
+  errUnknownCommand = "unknown command"
+
+proc parseError(msg: string): IpcCmd =
+  IpcCmd(kind: icError, error: msg)
+
 proc parseLine(line: string): Option[IpcCmd] =
+  ## Parse one request line. Empty lines are skipped (`none`). Every other
+  ## line becomes either a command or an `icError` the pump must answer.
+  ## Optional fields of the wrong type keep today's defaults (`label` -> "",
+  ## `code` -> 0) so a well-formed command is not rejected for a bad extra.
   if line.len == 0: return none(IpcCmd)
-  var node: JsonNode
   try:
-    node = parseJson(line)
+    var node: JsonNode
+    try:
+      node = parseJson(line)
+    except CatchableError:
+      return some(parseError(errInvalidJson))
+    if node.kind != JObject:
+      return some(parseError(errNotObject))
+    if not node.hasKey("cmd"):
+      return some(parseError(errNoCommand))
+    if node["cmd"].kind != JString:
+      return some(parseError(errUnknownCommand))
+    let cmd = node["cmd"].getStr()
+    case cmd
+    of "screenshot":
+      let label = if node.hasKey("label"): node["label"].getStr() else: ""
+      return some(IpcCmd(kind: icScreenshot, label: label))
+    of "exit":
+      let code = if node.hasKey("code"): node["code"].getInt() else: 0
+      return some(IpcCmd(kind: icExit, code: code))
+    of "ping":
+      return some(IpcCmd(kind: icPing))
+    else:
+      return some(parseError(errUnknownCommand))
   except CatchableError:
-    return none(IpcCmd)
-  if node.kind != JObject or not node.hasKey("cmd"):
-    return none(IpcCmd)
-  let cmd = node["cmd"].getStr()
-  case cmd
-  of "screenshot":
-    let label = if node.hasKey("label"): node["label"].getStr() else: ""
-    return some(IpcCmd(kind: icScreenshot, label: label))
-  of "exit":
-    let code = if node.hasKey("code"): node["code"].getInt() else: 0
-    return some(IpcCmd(kind: icExit, code: code))
-  of "ping":
-    return some(IpcCmd(kind: icPing))
-  else:
-    return none(IpcCmd)
+    # Field access must not raise out of the pump.
+    return some(parseError(errInvalidJson))
 
 proc drainCommands(s: var IpcServer; commands: var seq[IpcCmd]) =
   ## Move every complete (newline-terminated) line of `s.rxBuf` into
-  ## `commands`, keeping any partial line for the next read.
+  ## `commands`, keeping any partial line for the next read. Unreadable
+  ## lines become `icError` entries so the caller can answer them in order.
+  ## Empty lines stay ignored.
   while true:
     let nl = s.rxBuf.find('\n')
     if nl < 0: break

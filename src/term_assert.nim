@@ -347,6 +347,8 @@ proc handleIpcCommands(s: var TuiTestSession) =
       # acknowledge the request.
     of icPing:
       s.ipc.sendReply(true, %*{"pong": true})
+    of icError:
+      s.ipc.sendReply(false, %*{"error": cmd.error})
 
 proc pump(s: var TuiTestSession; budgetMs: int): int =
   ## Read available bytes from the pty (up to `budgetMs` of waiting),

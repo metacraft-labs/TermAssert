@@ -8,8 +8,8 @@ name: CI
 # just's default shell has no pipefail (fixed separately in the Justfile).
 #
 # Siblings are cloned by `setup-dev-env`, which delegates to `clone-siblings`
-# and resolves each name in `.github/sibling-repos` against the per-commit
-# workspace lock in the manifest repo. That is the single sibling revision
+# and resolves each name in `.github/sibling-repos` against this commit's
+# `repro.lock`. That is the single sibling revision
 # source; a second hand-pinned `actions/checkout` would be another place for
 # revisions to drift away from what the workspace actually builds.
 
@@ -38,25 +38,20 @@ jobs:
     name: Lint
     runs-on: [self-hosted, linux, x64]
     steps:
-      # The manifest repo holding the workspace locks (metacraft-manifests) is
-      # private, so `secrets.GITHUB_TOKEN` cannot read it. Mint an installation
-      # token from the org's CI Token Provider app instead. The app id is an ORG
-      # VARIABLE and only the private key is a secret -- `secrets.
-      # CI_TOKEN_PROVIDER_APP_ID` does not exist and expands to the empty string.
-      - name: Generate CI token
-        id: app-token
-        uses: actions/create-github-app-token@v1
-        with:
-          app-id: ${{ vars.CI_TOKEN_PROVIDER_APP_ID }}
-          private-key: ${{ secrets.CI_TOKEN_PROVIDER_PRIVATE_KEY }}
-          owner: metacraft-labs
-
       - uses: actions/checkout@v4
       - name: Setup dev env (clones .github/sibling-repos at lock revisions)
         uses: metacraft-labs/metacraft-github-actions/setup-dev-env@dev
         with:
           env-flavor: nix
-          gh-token: ${{ steps.app-token.outputs.token }}
+          # A read-only token for the siblings in .github/sibling-repos and nothing
+          # else: the action mints it, uses it in its own steps and revokes it.
+          # A sibling added there is added here.
+          app-id: ${{ vars.CI_TOKEN_PROVIDER_APP_ID }}
+          app-private-key: ${{ secrets.CI_TOKEN_PROVIDER_PRIVATE_KEY }}
+          repositories: |
+            nim-libvterm
+            nim-pty
+            TermAssertClient
           substituters: ${{ vars.SUBSTITUTERS }}
           trusted-public-keys: ${{ vars.TRUSTED_PUBLIC_KEYS }}
       - run: dev-exec just lint
@@ -78,25 +73,20 @@ jobs:
         mode: [debug, release]
         threads: [on, off]
     steps:
-      # The manifest repo holding the workspace locks (metacraft-manifests) is
-      # private, so `secrets.GITHUB_TOKEN` cannot read it. Mint an installation
-      # token from the org's CI Token Provider app instead. The app id is an ORG
-      # VARIABLE and only the private key is a secret -- `secrets.
-      # CI_TOKEN_PROVIDER_APP_ID` does not exist and expands to the empty string.
-      - name: Generate CI token
-        id: app-token
-        uses: actions/create-github-app-token@v1
-        with:
-          app-id: ${{ vars.CI_TOKEN_PROVIDER_APP_ID }}
-          private-key: ${{ secrets.CI_TOKEN_PROVIDER_PRIVATE_KEY }}
-          owner: metacraft-labs
-
       - uses: actions/checkout@v4
       - name: Setup dev env (clones .github/sibling-repos at lock revisions)
         uses: metacraft-labs/metacraft-github-actions/setup-dev-env@dev
         with:
           env-flavor: nix
-          gh-token: ${{ steps.app-token.outputs.token }}
+          # A read-only token for the siblings in .github/sibling-repos and nothing
+          # else: the action mints it, uses it in its own steps and revokes it.
+          # A sibling added there is added here.
+          app-id: ${{ vars.CI_TOKEN_PROVIDER_APP_ID }}
+          app-private-key: ${{ secrets.CI_TOKEN_PROVIDER_PRIVATE_KEY }}
+          repositories: |
+            nim-libvterm
+            nim-pty
+            TermAssertClient
           substituters: ${{ vars.SUBSTITUTERS }}
           trusted-public-keys: ${{ vars.TRUSTED_PUBLIC_KEYS }}
       - run: dev-exec just _matrix ${{ matrix.mm }} ${{ matrix.mode }} ${{ matrix.threads }}
